@@ -2577,6 +2577,16 @@ def excluir_fornecedor(fornecedor_id):
     conn.close()
     return redirect(url_for("fornecedores"))
 
+    
+
+
+def _formatar_qtd_estoque(valor):
+    num = float(valor or 0.0)
+    if num.is_integer():
+        return str(int(num))
+    texto = f"{num:.2f}".rstrip("0").rstrip(".")
+    return texto.replace(".", ",")
+
 
 @app.route("/estoque", methods=["GET", "POST"])
 @login_required
@@ -2654,12 +2664,27 @@ def estoque():
     rows = ""
     if itens_estoque:
         for item in itens_estoque:
+            qtd_comprada_val = float(item["qtd_comprada"] or 0.0)
+            saldo_val = float(item["saldo_atual"] or 0.0)
+            pct_restante = (saldo_val / qtd_comprada_val * 100.0) if qtd_comprada_val > 0 else 0.0
+
+            estoque_baixo = pct_restante <= 20.0
+            cor_qtd = "#f6ad55" if estoque_baixo else "#63b3ed"
+            alerta_estoque = (
+                '<div style="font-size: 11px; color: #f6ad55; margin-top: 2px;">⚠ Estoque baixo</div>'
+                if estoque_baixo
+                else ""
+            )
+
             rows += f"""
                 <tr>
                     <td><strong style="color: #fff;">{item["descricao"]}</strong></td>
                     <td>{item["fornecedor_nome"] or "Não informado"}</td>
                     <td>{item["unidade"]}</td>
-                    <td style="color: #63b3ed; font-weight: bold;">{format_num_br(item["saldo_atual"], 2)} / {format_num_br(item["qtd_comprada"], 2)}</td>
+                    <td style="color: {cor_qtd}; font-weight: bold;">
+                        {_formatar_qtd_estoque(saldo_val)} / {_formatar_qtd_estoque(qtd_comprada_val)}
+                        {alerta_estoque}
+                    </td>
                     <td>{format_brl(item["valor_total_lote"])}</td>
                     <td style="color: #48bb78; font-weight: bold;">{format_brl(item["valor_unitario"])} / {item["unidade"]}</td>
                     <td>
